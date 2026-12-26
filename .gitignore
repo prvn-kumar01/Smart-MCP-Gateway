@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Local runtime state & secrets
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Frontend (Phase 8)
+node_modules/
+dashboard/dist/
+dashboard/.next/

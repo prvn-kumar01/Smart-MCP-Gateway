@@ -51,6 +51,12 @@ class UpstreamManager:
         self._entries: dict[str, _UpstreamEntry] = {
             cfg.name: _UpstreamEntry(config=cfg) for cfg in configs if cfg.enabled
         }
+        self._resolved_envs: dict[str, dict[str, str] | None] = {}
+        self.resolved_secrets: list[str] = []
+        for name, entry in self._entries.items():
+            merged_env, secrets = entry.config.resolve_env_and_secrets()
+            self._resolved_envs[name] = merged_env
+            self.resolved_secrets.extend(secrets)
 
     async def start(self) -> None:
         """Connect to every enabled upstream independently (partial degradation)."""
@@ -73,7 +79,7 @@ class UpstreamManager:
         """Own one upstream's Client session from enter to exit in a single task."""
         entry = self._entries[name]
         cfg = entry.config
-        target = self._build_target(cfg)
+        target = self._build_target(cfg, self._resolved_envs.get(name))
         client = Client(target)
 
         try:
@@ -107,12 +113,15 @@ class UpstreamManager:
             entry.ready.set()
 
     @staticmethod
-    def _build_target(cfg: UpstreamServerConfig) -> StdioServerParameters | str:
+    def _build_target(
+        cfg: UpstreamServerConfig,
+        resolved_env: dict[str, str] | None,
+    ) -> StdioServerParameters | str:
         if cfg.transport == "stdio":
             return StdioServerParameters(
                 command=cfg.resolved_command(),
                 args=cfg.args,
-                env=cfg.resolved_env(),
+                env=resolved_env,
                 cwd=cfg.cwd,
             )
         assert cfg.url is not None

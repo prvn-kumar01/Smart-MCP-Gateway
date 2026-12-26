@@ -1,0 +1,43 @@
+# Example config with RBAC, hashed API keys, rate limiting, and secret isolation.
+# Generate a SHA-256 key hash with:
+#   uv run python -c "import hashlib; print(hashlib.sha256(b'your-key').hexdigest())"
+
+host: 127.0.0.1
+port: 8000
+db_path: data/gateway.db
+
+auth:
+  enabled: true
+  clients:
+    - id: intern
+      # Option A: read plaintext key from env var (hashed in memory at startup)
+      api_key_env: GATEWAY_INTERN_KEY
+      allow:
+        - "notes__search_*"
+        - "math__add"
+      deny:
+        - "notes__create_*"
+        - "notes__fail_*"
+      rate_limit_rpm: 20
+
+    - id: senior
+      # Option B: store only SHA-256 digest directly in config (never plaintext!)
+      api_key_sha256: "REPLACE_WITH_64_CHAR_SHA256_HEX"
+      allow:
+        - "*"
+      deny:
+        - "notes__fail_op"
+      rate_limit_rpm: 120
+
+upstreams:
+  - name: notes
+    transport: stdio
+    enabled: true
+    command: "${PYTHON}"
+    args: ["mock_servers/notes_server.py"]
+    env:
+      # Example secret injection (clients never see this value, logs redact it!):
+      # UPSTREAM_API_KEY: "env:NOTES_API_KEY"
+      PYTHONUNBUFFERED: "1"
+    connect_timeout_seconds: 10
+    call_timeout_seconds: 2
