@@ -1,0 +1,28 @@
+host: 127.0.0.1
+port: 8000
+
+upstreams:
+  - name: notes
+    transport: stdio
+    enabled: true
+    command: "${PYTHON}"
+    args: ["mock_servers/notes_server.py"]
+    connect_timeout_seconds: 10
+    call_timeout_seconds: 2
+
+  - name: math
+    transport: stdio
+    enabled: true
+    command: "${PYTHON}"
+    args: ["mock_servers/math_server.py"]
+    connect_timeout_seconds: 10
+    call_timeout_seconds: 2
+
+  # Uncomment this to test partial degradation (1 broken upstream won't kill the gateway!)
+  # - name: broken
+  #   transport: stdio
+  #   enabled: true
+  #   command: "${PYTHON}"
+  #   args: ["mock_servers/does_not_exist.py"]
+  #   connect_timeout_seconds: 5
+  #   call_timeout_seconds: 2
