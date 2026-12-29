@@ -142,13 +142,59 @@ class UpstreamServerConfig(BaseModel):
         return {**os.environ, **overrides}, secrets
 
 
+class RoutingConfig(BaseModel):
+    """Dynamic tool routing settings (Mode A: meta_tools, Mode B: passthrough)."""
+
+    mode: Literal["passthrough", "meta_tools"] = "passthrough"
+    strategy: Literal["bm25", "vector", "hybrid"] = "bm25"
+    default_top_k: int = Field(default=5, ge=1, le=20)
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    pinned_tools: list[str] = Field(default_factory=list)
+
+
+class SecurityConfig(BaseModel):
+    """Phase 6 deterministic firewall & outbound Response Guard settings."""
+
+    enabled: bool = True
+    policy_file: str | None = None
+    sql_guard: bool = True
+    filesystem_guard: bool = True
+    ssrf_guard: bool = True
+    shell_guard: bool = True
+    allowed_roots: list[str] = Field(default_factory=list)
+    redact_secrets: bool = True
+    redact_pii: bool = False
+    detect_prompt_injection: bool = True
+    wrap_untrusted_on_flag: bool = True
+
+
+class HITLConfig(BaseModel):
+    """Phase 7 Human-in-the-Loop approval gate settings."""
+
+    enabled: bool = True
+    timeout_seconds: float = Field(default=60.0, gt=0)
+    webhook_url: str | None = None
+    webhook_secret_env: str | None = None
+
+
 class GatewayConfig(BaseModel):
     """Root gateway configuration loaded from gateway.yaml."""
 
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
     db_path: str = "data/gateway.db"
+    cors_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+    )
     auth: AuthConfig = Field(default_factory=AuthConfig)
+    routing: RoutingConfig = Field(default_factory=RoutingConfig)
+    security: SecurityConfig = Field(default_factory=SecurityConfig)
+    hitl: HITLConfig = Field(default_factory=HITLConfig)
     upstreams: list[UpstreamServerConfig] = Field(default_factory=list)
 
     @model_validator(mode="after")

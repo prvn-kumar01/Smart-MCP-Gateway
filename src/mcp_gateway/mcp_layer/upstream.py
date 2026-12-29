@@ -152,6 +152,18 @@ class UpstreamManager:
                 result.append(tool.model_copy(update={"name": full_name}))
         return result
 
+    async def refresh_tools(self) -> list[types.Tool]:
+        """Re-fetch live tools/list from all connected upstreams for drift checks."""
+        for name, entry in self._entries.items():
+            if entry.status != "connected" or entry.client is None:
+                continue
+            try:
+                async with asyncio.timeout(entry.config.connect_timeout_seconds):
+                    entry.tools = await self._fetch_all_tools(entry.client)
+            except Exception as exc:
+                logger.warning("Failed to refresh tools for %r: %s", name, exc)
+        return self.list_namespaced_tools()
+
     async def call_tool(
         self,
         server_name: str,

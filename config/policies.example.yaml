@@ -1,0 +1,24 @@
+# Example declarative policy rules loaded when security.policy_file is set.
+# Strictest decision ALWAYS wins: deny > require_approval > escalate > allow.
+# Built-in guards (SQL, filesystem, SSRF, shell) run alongside these YAML rules.
+
+rules:
+  - id: confirm-git-force-push
+    tool_pattern: "*__push*"
+    arg_regex:
+      command: "(--force|-f\\b)"
+    action: deny
+    risk_level: critical
+    reason: "Force-pushing git history is forbidden through the gateway."
+
+  - id: confirm-stripe-refund
+    tool_pattern: "stripe__create_refund"
+    action: require_approval
+    risk_level: high
+    reason: "Refunding customer payments requires human confirmation."
+
+  - id: confirm-slack-channel-post
+    tool_pattern: "slack__send_message"
+    action: require_approval
+    risk_level: medium
+    reason: "External Slack messages require approval."

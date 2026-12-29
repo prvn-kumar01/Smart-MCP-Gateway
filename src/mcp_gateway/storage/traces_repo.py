@@ -31,10 +31,12 @@ INSERT INTO traces (
     status,
     latency_ms,
     stage_timings_json,
+    policy_json,
+    guard_json,
     token_estimate,
     is_replay,
     created_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 
@@ -60,6 +62,16 @@ def _to_row_tuple(record: TraceRecord) -> tuple[object, ...]:
         record.status,
         record.latency_ms,
         json.dumps(record.stage_timings_ms, ensure_ascii=False),
+        (
+            json.dumps(record.policy_decision, ensure_ascii=False)
+            if record.policy_decision is not None
+            else None
+        ),
+        (
+            json.dumps(record.guard_findings, ensure_ascii=False)
+            if record.guard_findings is not None
+            else None
+        ),
         record.token_estimate,
         1 if record.is_replay else 0,
         record.created_at,
@@ -207,6 +219,16 @@ class TracesRepository:
             status=cast(TraceStatus, str(row["status"])),
             latency_ms=float(row["latency_ms"]),
             stage_timings_ms=json.loads(str(row["stage_timings_json"])),
+            policy_decision=(
+                json.loads(str(row["policy_json"]))
+                if row["policy_json"] is not None
+                else None
+            ),
+            guard_findings=(
+                json.loads(str(row["guard_json"]))
+                if row["guard_json"] is not None
+                else None
+            ),
             token_estimate=int(row["token_estimate"]),
             is_replay=bool(row["is_replay"]),
             created_at=str(row["created_at"]),

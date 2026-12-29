@@ -72,3 +72,90 @@ class RateLimitExceededError(GatewayError):
     def __init__(self, message: str, *, retry_after_ms: int) -> None:
         super().__init__(message, details={"retry_after_ms": retry_after_ms})
         self.retry_after_ms = retry_after_ms
+
+
+class SchemaQuarantinedError(GatewayError):
+    """Raised when a tool's schema drifted from its pinned SHA-256 hash."""
+
+    code = "SCHEMA_QUARANTINED"
+    jsonrpc_code = -32006
+
+
+class ConflictError(GatewayError):
+    """Raised on optimistic-concurrency or TOCTOU hash mismatches."""
+
+    code = "CONFLICT"
+    jsonrpc_code = -32007
+
+
+class PolicyDeniedError(GatewayError):
+    """Raised when the deterministic security firewall blocks a tool call."""
+
+    code = "POLICY_DENIED"
+    jsonrpc_code = -32008
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        rule_id: str,
+        risk_level: str,
+    ) -> None:
+        super().__init__(
+            message,
+            details={"rule_id": rule_id, "risk_level": risk_level},
+        )
+        self.rule_id = rule_id
+        self.risk_level = risk_level
+
+
+class ApprovalRequiredError(GatewayError):
+    """Raised (or paused in HITL) when a policy rule demands human approval."""
+
+    code = "APPROVAL_REQUIRED"
+    jsonrpc_code = -32009
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        rule_id: str,
+        risk_level: str,
+    ) -> None:
+        super().__init__(
+            message,
+            details={"rule_id": rule_id, "risk_level": risk_level},
+        )
+        self.rule_id = rule_id
+        self.risk_level = risk_level
+
+
+class ApprovalDeniedError(GatewayError):
+    """Raised when a human operator rejects a paused HITL approval request."""
+
+    code = "APPROVAL_DENIED"
+    jsonrpc_code = -32010
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        approval_id: str,
+        decided_by: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            details={"approval_id": approval_id, "decided_by": decided_by},
+        )
+        self.approval_id = approval_id
+
+
+class ApprovalTimeoutError(GatewayError):
+    """Raised when a pending HITL approval expires without a decision."""
+
+    code = "APPROVAL_TIMEOUT"
+    jsonrpc_code = -32011
+
+    def __init__(self, message: str, *, approval_id: str) -> None:
+        super().__init__(message, details={"approval_id": approval_id})
+        self.approval_id = approval_id

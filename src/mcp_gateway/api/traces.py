@@ -3,20 +3,19 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, cast
+from typing import cast
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
-from mcp_gateway.domain.errors import GatewayError, UnauthorizedError
+from mcp_gateway.api.deps import PrincipalDep
+from mcp_gateway.domain.errors import GatewayError
 from mcp_gateway.domain.models import (
-    ClientPrincipal,
     ReplayRequest,
     ReplayResponse,
     TracePage,
     TraceRecord,
     TraceStatus,
 )
-from mcp_gateway.pipeline.auth import AuthManager, parse_authorization_header
 from mcp_gateway.pipeline.runner import (
     CallPipeline,
     compute_json_diff,
@@ -33,21 +32,6 @@ def _get_traces(request: Request) -> TracesRepository:
 
 def _get_pipeline(request: Request) -> CallPipeline:
     return cast(CallPipeline, request.app.state.pipeline)
-
-
-def _require_principal(request: Request) -> ClientPrincipal:
-    auth = cast(AuthManager, request.app.state.auth)
-    token = parse_authorization_header(
-        request.headers.get("authorization"),
-        request.headers.get("x-api-key"),
-    )
-    try:
-        return auth.authenticate(token)
-    except UnauthorizedError as exc:
-        raise HTTPException(status_code=401, detail=exc.message) from exc
-
-
-PrincipalDep = Annotated[ClientPrincipal, Depends(_require_principal)]
 
 
 @router.get("", response_model=TracePage)
