@@ -20,3 +20,9 @@ data/
 node_modules/
 dashboard/dist/
 dashboard/.next/
+
+# Local-only early smoke scripts
+scripts/test_notes.py
+scripts/test_upstream.py
+scripts/test_gateway.py
+scripts/test_e2e_phases_1_to_4.py
