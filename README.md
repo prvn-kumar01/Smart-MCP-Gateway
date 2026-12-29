@@ -55,7 +55,14 @@ npm install
 npm run dev
 ```
 
-### Generate Cursor / Claude Desktop Config
+### Use As Middleware In Any Software
+
+- **Cursor / Windsurf / VS Code (HTTP):** `uv run mcp-gateway up` → point client at `http://127.0.0.1:8000/mcp`
+- **Claude Desktop (`stdio` drop-in):** `uv run mcp-gateway stdio --config config/gateway.yaml`
+- **Embedded Python SDK (FastAPI / LangGraph / CrewAI):** `async with SmartMCPGateway.from_config("config/gateway.yaml") as gw:`
+- **Full step-by-step guide for all clients & languages:** [docs/INTEGRATION.md](docs/INTEGRATION.md)
+
+### Generate All Client Snippets (HTTP, VS Code, Claude Desktop, Python)
 
 ```powershell
 uv run mcp-gateway init

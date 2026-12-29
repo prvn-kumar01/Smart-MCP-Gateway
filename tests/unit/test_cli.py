@@ -16,10 +16,15 @@ def test_sqlite_fts5_available() -> None:
 
 
 def test_build_client_snippets() -> None:
-    snippet = build_client_snippets("http://127.0.0.1:8000/")
-    assert snippet["mcpServers"]["smart-mcp-gateway"]["url"] == (
-        "http://127.0.0.1:8000/mcp"
-    )
+    snippets = build_client_snippets("http://127.0.0.1:8000/")
+    assert snippets["http_cursor_windsurf"]["mcpServers"]["smart-mcp-gateway"][
+        "url"
+    ] == "http://127.0.0.1:8000/mcp"
+    assert snippets["vscode_mcp_json"]["servers"]["smart-mcp-gateway"]["type"] == "http"
+    stdio_args = snippets["claude_desktop_stdio"]["mcpServers"]["smart-mcp-gateway"][
+        "args"
+    ]
+    assert stdio_args[:3] == ["-m", "mcp_gateway", "stdio"]
 
 
 def test_cli_init_creates_config_without_overwriting(tmp_path: Path) -> None:

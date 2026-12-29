@@ -1,9 +1,10 @@
 """Zero-dependency CLI entrypoint for Smart MCP Gateway (``mcp-gateway``).
 
 Commands:
-  mcp-gateway init                  Generate config + Cursor/Claude Desktop JSON
+  mcp-gateway init                  Generate config + client JSON snippets
   mcp-gateway doctor                Verify Python, SQLite FTS5, config & optional deps
   mcp-gateway up                    Start FastAPI HTTP + WebSocket server
+  mcp-gateway stdio                 Run gateway over stdio (Claude Desktop / IDEs)
   mcp-gateway eval                  Run the 60-tool / 30-query router benchmark
   mcp-gateway approvals             List pending HITL approvals from a running gateway
   mcp-gateway approve <id>          Approve a pending HITL approval
@@ -27,6 +28,7 @@ from typing import Any
 import httpx2
 import uvicorn
 
+from mcp_gateway.mcp_layer.stdio_runner import run_stdio_gateway
 from mcp_gateway.pipeline.evals import evaluate_router
 from mcp_gateway.settings import load_config
 
@@ -111,14 +113,36 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if (py_ok and fts_ok and (cfg_ok or not cfg_path.exists())) else 1
 
 
-def build_client_snippets(url: str) -> dict[str, Any]:
-    """Generate drop-in MCP client JSON configs for Cursor/Claude/VS Code."""
+def build_client_snippets(
+    url: str,
+    config_path: str = "config/gateway.yaml",
+) -> dict[str, Any]:
+    """Generate drop-in MCP client JSON configs for HTTP and stdio hosts."""
+    abs_config = str(Path(config_path).resolve())
     return {
-        "mcpServers": {
-            "smart-mcp-gateway": {
-                "url": f"{url.rstrip('/')}/mcp",
+        "http_cursor_windsurf": {
+            "mcpServers": {
+                "smart-mcp-gateway": {
+                    "url": f"{url.rstrip('/')}/mcp",
+                }
             }
-        }
+        },
+        "vscode_mcp_json": {
+            "servers": {
+                "smart-mcp-gateway": {
+                    "type": "http",
+                    "url": f"{url.rstrip('/')}/mcp",
+                }
+            }
+        },
+        "claude_desktop_stdio": {
+            "mcpServers": {
+                "smart-mcp-gateway": {
+                    "command": sys.executable,
+                    "args": ["-m", "mcp_gateway", "stdio", "--config", abs_config],
+                }
+            }
+        },
     }
 
 
@@ -145,12 +169,30 @@ def _cmd_init(args: argparse.Namespace) -> int:
     else:
         print(f"Config already exists at {cfg_path} (leaving untouched).")
 
-    snippet = build_client_snippets(args.url)
-    print("\nPaste into Cursor / Claude Desktop / Windsurf MCP config:")
-    print(json.dumps(snippet, indent=2))
+    snippets = build_client_snippets(args.url, str(cfg_path))
+    print("\n1) Cursor / Windsurf (Streamable HTTP):")
+    print(json.dumps(snippets["http_cursor_windsurf"], indent=2))
+    print("\n2) VS Code (.vscode/mcp.json):")
+    print(json.dumps(snippets["vscode_mcp_json"], indent=2))
+    print("\n3) Claude Desktop (stdio drop-in):")
+    print(json.dumps(snippets["claude_desktop_stdio"], indent=2))
+    print("\n4) Python / LangGraph / FastAPI embedded middleware:")
+    print(
+        "  async with SmartMCPGateway.from_config("
+        f"{str(cfg_path)!r}) as gw:\n"
+        "      result = await gw.call_tool('notes__search_notes', {'query': 'hi'})"
+    )
+    print("\nSee docs/INTEGRATION.md for full setup steps.")
     print("\nNext steps:")
     print("  1. uv run mcp-gateway doctor")
-    print("  2. uv run mcp-gateway up")
+    print("  2. uv run mcp-gateway up     (for HTTP / React dashboard)")
+    print("  3. uv run mcp-gateway stdio  (for stdio-only hosts)")
+    return 0
+
+
+def _cmd_stdio(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    asyncio.run(run_stdio_gateway(cfg, log_file=args.log_file))
     return 0
 
 
@@ -278,6 +320,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_up.add_argument("--port", type=int, default=8000)
     p_up.add_argument("--reload", action="store_true")
 
+    p_stdio = sub.add_parser(
+        "stdio",
+        help="Run gateway over stdin/stdout (Claude Desktop / stdio MCP clients)",
+    )
+    p_stdio.add_argument("--config", default="config/gateway.yaml")
+    p_stdio.add_argument("--log-file", default=None)
+
     p_eval = sub.add_parser("eval", help="Benchmark the dynamic tool router")
     p_eval.add_argument(
         "--strategy", choices=["bm25", "vector", "hybrid"], default="bm25"
@@ -315,6 +364,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(_cmd_doctor(args))
     if cmd == "up":
         raise SystemExit(_cmd_up(args))
+    if cmd == "stdio":
+        raise SystemExit(_cmd_stdio(args))
     if cmd == "eval":
         raise SystemExit(_cmd_eval(args))
     if cmd == "approvals":
